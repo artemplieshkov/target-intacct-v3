@@ -491,10 +491,12 @@ class IntacctSink(HotglueSink):
                 }
             }
 
-    def post_attachments(self, attachments, record_id):
-
-        # strip before truncating so trailing/leading spaces don't consume part of the 20-char window
-        supdoc_id = re.sub(r"\s+", " ", str(record_id).replace("-", "")).strip()[-20:]  # supdocid only allows 20 chars
+    def post_attachments(self, attachments, record_id, vendor_id=None):
+        record_id = str(record_id).strip()
+        supdoc_id = re.sub(r"\s+", "", str(record_id).replace("-", ""))
+        if vendor_id:
+            supdoc_id = f"{supdoc_id}-{vendor_id}"
+        supdoc_id = supdoc_id[-20:]  # supdocid only allows 20 chars
         self.logger.info(f"Transforming record_id: {record_id} into supdoc_id: {supdoc_id}")
         # 1. check if supdoc exists and get existing attachments
         try:
