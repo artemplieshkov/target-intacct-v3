@@ -700,7 +700,7 @@ class Bills(IntacctSink):
             if not record_id:
                 self.logger.error("No RECORDID found in the payload. Skipping sending attachments as no pk was found to create the folder and/or supdoc.")
             try:
-                supdoc_id = self.post_attachments(attachments, record_id)
+                supdoc_id = self.post_attachments(attachments, record_id, payload["APBILL"].get("VENDORID"))
                 payload["APBILL"]["SUPDOCID"] = supdoc_id
             except Exception as e:
                 self.logger.error(f"Failed to post attachments for RECORDID {record_id}: {e}")
@@ -1030,7 +1030,7 @@ class PurchaseInvoices(IntacctSink):
             if not record_id:
                 self.logger.error("No RECORDID found in the payload. Skipping sending attachments as no pk was found to create the folder and/or supdoc.")
             try:
-                supdoc_id = self.post_attachments(attachments, record_id)
+                supdoc_id = self.post_attachments(attachments, record_id, payload["APBILL"].get("VENDORID"))
                 if supdoc_id:
                     payload["APBILL"]["SUPDOCID"] = supdoc_id
             except Exception as e:
