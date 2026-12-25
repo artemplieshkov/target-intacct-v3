@@ -638,22 +638,9 @@ class Bills(IntacctSink):
                             f"Skipping class due Class {class_name} does not exist. Did you mean any of these: {list(IntacctSink.classes.keys())}?"
                         )
 
-                self.get_accounts()
-                account_id = line.get("accountId")
-                account_name = line.get("accountName")
-                account_number = line.get("accountNumber")
-                
-                if account_id:
-                    try:
-                        item["ACCOUNTNO"] = self.get_account_no_by_account_id(account_id)
-                    except Exception:
-                        self.logger.warning(f"ACCOUNTNO lookup by ID '{account_id}' failed, falling back to name lookup")
-
-                if not item.get("ACCOUNTNO") and account_number and account_number in IntacctSink.accounts.values():
-                    item["ACCOUNTNO"] = account_number
-
-                if not item.get("ACCOUNTNO") and account_name and account_name in IntacctSink.accounts:
-                    item["ACCOUNTNO"] = IntacctSink.accounts.get(account_name)
+                item["ACCOUNTNO"] = self.resolve_account_no(
+                    line.get("accountId"), line.get("accountNumber"), line.get("accountName")
+                )
 
                 if not item.get("ACCOUNTNO"):
                     return {
@@ -902,22 +889,9 @@ class PurchaseInvoices(IntacctSink):
                                 f"Skipping class because Class {class_name} does not exist. Did you mean any of these: {list(IntacctSink.classes.keys())}?"
                             )
 
-                    self.get_accounts()
-                    account_name = line.get("accountName")
-                    account_id = line.get("accountId")
-                    account_number = line.get("accountNumber")
-                    
-                    if account_id:
-                        try:
-                            item["ACCOUNTNO"] = self.get_account_no_by_account_id(account_id)
-                        except Exception:
-                            self.logger.warning(f"ACCOUNTNO lookup by ID '{account_id}' failed, falling back to name lookup")
-
-                    if not item.get("ACCOUNTNO") and account_number and account_number in IntacctSink.accounts.values():
-                        item["ACCOUNTNO"] = account_number
-
-                    if not item.get("ACCOUNTNO") and account_name and account_name in IntacctSink.accounts:
-                        item["ACCOUNTNO"] = IntacctSink.accounts.get(account_name)
+                    item["ACCOUNTNO"] = self.resolve_account_no(
+                        line.get("accountId"), line.get("accountNumber"), line.get("accountName")
+                    )
 
                     if not item.get("ACCOUNTNO"):
                         return {

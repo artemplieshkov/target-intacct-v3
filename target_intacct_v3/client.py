@@ -3,6 +3,7 @@ import datetime as dt
 import json
 import re
 import uuid
+from collections import Counter
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -23,6 +24,9 @@ class IntacctSink(HotglueSink):
     vendors_recordno = None
     vendors_by_id = None
     accounts = None
+    accounts_by_no = None
+    accounts_by_recordno = None
+    ambiguous_account_titles = None
     locations = None
     projects = None
     classes = None
@@ -372,7 +376,32 @@ class IntacctSink(HotglueSink):
         if IntacctSink.accounts is None:
             accounts = self.get_records("GLACCOUNT", ["RECORDNO", "ACCOUNTNO", "TITLE"])
             IntacctSink.accounts = dictify(accounts, "TITLE", "ACCOUNTNO")
+            IntacctSink.accounts_by_no = {str(a["ACCOUNTNO"]): a["ACCOUNTNO"] for a in accounts}
+            IntacctSink.accounts_by_recordno = {str(a["RECORDNO"]): a["ACCOUNTNO"] for a in accounts}
+            titles = Counter(a["TITLE"] for a in accounts)
+            IntacctSink.ambiguous_account_titles = {title for title, count in titles.items() if count > 1}
         return IntacctSink.accounts
+
+    def resolve_account_no(self, account_id=None, account_number=None, account_name=None):
+        """Return the ACCOUNTNO of a line's GL account, or None when it can't be identified.
+
+        account_id may hold either the ACCOUNTNO or the RECORDNO. The name is the last resort
+        and is used only when a single account has that TITLE.
+        """
+        self.get_accounts()
+        if account_id:
+            account_no = IntacctSink.accounts_by_no.get(str(account_id)) or IntacctSink.accounts_by_recordno.get(str(account_id))
+            if account_no:
+                return account_no
+            self.logger.warning(f"GL account with id '{account_id}' not found, trying number and name lookup")
+
+        if account_number and str(account_number) in IntacctSink.accounts_by_no:
+            return IntacctSink.accounts_by_no[str(account_number)]
+
+        if account_name in IntacctSink.ambiguous_account_titles:
+            self.logger.warning(f"Several GL accounts are named '{account_name}', not matching by name")
+            return None
+        return IntacctSink.accounts.get(account_name)
 
     def get_projects(self):
         if IntacctSink.projects is None:
@@ -557,14 +586,6 @@ class IntacctSink(HotglueSink):
         if employee:
             return employee.get("data", {}).get("EMPLOYEE", {}).get("EMPLOYEEID")
         raise Exception(f"Employee with recordno {recordno} not found.")
-
-    def get_account_no_by_account_id(self, account_id):
-        account = self.request_api("POST", request_data={"query": {"object": "GLACCOUNT", "select": {"field": ["ACCOUNTNO", "RECORDNO"]}, "filter": {"equalto": {"field": "RECORDNO", "value": f"{account_id}"}}}})
-        if account:
-            return account.get("data", {}).get("GLACCOUNT", {}).get("ACCOUNTNO")
-        self.logger.warning(f"ACCOUNTNO lookup by ID '{account_id}' failed!")
-        return None
-    
 
     def get_record_url(self, object, record_id, state_updates):
         try:
